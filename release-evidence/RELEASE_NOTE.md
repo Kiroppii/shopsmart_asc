@@ -1,7 +1,8 @@
 # ShopSmart Release Note: PDC50 Local Release Candidate
 
 **Version and date:** 2026-11-11, based on commit `e79f321` ("ai assist") plus the PDC50 release fixes in this folder. *Commit these changes before zipping and quote the new commit hash here.*
-**Prepared by:** Kian Robe P. Sinio 
+**Prepared by:** Kian Robe P. Sinio (individual)
+
 ## Deployment status
 
 **Local release candidate only. No live staging was deployed** because no hosting or hosted database was approved. A hosting plan is in `DEPLOYMENT_PLAN.md`. The local smoke test passed: health, products, cart, simulated checkout, assistant (`TEST_RECORD.md`, Activity 5).
