@@ -138,6 +138,8 @@ NODE_ENV=development
 
 If the class uses a different database password or port, update only the matching part of `DATABASE_URL`.
 
+The AI assistant is optional. To use Gemini drafting, replace `GEMINI_API_KEY=replace-with-your-own-key` in `backend/.env` with your own key. Without a valid key (or with `AI_PROVIDER=none`) the assistant still works and answers from catalog rules. Never put a real key in `.env.example`, which is committed to Git.
+
 Never upload `.env` files or paste their contents into a public repository or AI service.
 
 ### 4. Install all project dependencies
@@ -224,8 +226,10 @@ Keep this terminal open. It runs both applications:
 3. Confirm that the browser displays:
 
 ```json
-{"status":"ok"}
+{"status":"ok","database":"ok"}
 ```
+
+If it shows `{"status":"degraded","database":"unavailable"}` with HTTP 503, the API is running but cannot reach PostgreSQL.
 
 4. Visit http://localhost:3000/api/products.
 5. Confirm that the response contains six products.
@@ -304,7 +308,7 @@ Stop the previous ShopSmart process with `Ctrl+C`. Do not change ports unless th
 
 ### Products do not appear
 
-Verify http://localhost:3000/api/health, then run `npm run db:seed` and restart `npm run dev`.
+Verify http://localhost:3000/api/health. If it reports `"database":"unavailable"`, start PostgreSQL and check `DATABASE_URL`. Run `npm run db:seed` only on a new, empty database, because seeding deletes all existing orders and products.
 
 ### The browser reports a CORS error
 
@@ -323,3 +327,9 @@ Confirm that the front end uses http://localhost:5173 and that `FRONTEND_URL=htt
 | `npm run db:studio` | Open the Prisma database viewer |
 
 Read `docs/TEACHING_ROADMAP.md` for the weekly improvement plan.
+
+## Release candidate (PDC50)
+
+This version is a **local release candidate only**; no live staging has been deployed. The release note, test record and deployment plan are in `release-evidence/`, with screenshots in `release-evidence/screenshots/`.
+
+For a hosted database, apply committed migrations with `npx prisma migrate deploy` (run inside `backend`), not `npm run db:migrate` (which is for local development), and never run `npm run db:seed` against a database whose orders must be kept.

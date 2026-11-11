@@ -1,20 +1,12 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { buildProductSearchWhere } from '../lib/search.js';
 const router = Router();
 
 router.get('/', async (request, response, next) => {
   try {
-    const search = String(request.query.search || '').trim();
     const products = await prisma.product.findMany({
-      where: {
-        active: true,
-        ...(search ? {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { description: { contains: search, mode: 'insensitive' } }
-          ]
-        } : {})
-      },
+      where: buildProductSearchWhere(request.query.search),
       orderBy: { id: 'asc' }
     });
     response.json({ products: products.map((p) => ({ ...p, price: Number(p.price) })) });

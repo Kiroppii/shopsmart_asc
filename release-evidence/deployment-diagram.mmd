@@ -1,0 +1,16 @@
+flowchart LR
+  B["Customer browser<br/>(fictional test users only)"]
+  subgraph FE["Static host: Vite build (frontend/dist)"]
+    F["React SPA<br/>build-time: VITE_API_URL (public)<br/>rewrite all routes to index.html"]
+  end
+  subgraph API["Node web service: Express API"]
+    A["backend: npm start<br/>secrets: DATABASE_URL, GEMINI_API_KEY<br/>config: FRONTEND_URL, NODE_ENV=production,<br/>AI_PROVIDER, AI_TIMEOUT_MS<br/>pre-deploy: prisma migrate deploy"]
+  end
+  subgraph DB["Managed PostgreSQL 16"]
+    D[("shopsmart DB<br/>Product, Order, OrderItem")]
+  end
+  G["Google Gemini API<br/>(AI provider)"]
+  B -- "1. HTTPS over internet<br/>GET html/js/css" --> F
+  B -- "2. HTTPS over internet<br/>fetch /api/* (CORS: FRONTEND_URL origin only)" --> A
+  A -- "3. TLS, private network or<br/>internet with sslmode=require" --> D
+  A -- "4. HTTPS over internet<br/>x-goog-api-key header (server only)" --> G
