@@ -12,6 +12,16 @@ const products = [
 ];
 
 async function main() {
+  // Safety for hosted databases: never wipe an existing catalog and its orders by accident.
+  // To deliberately reset a LOCAL database:
+  //   PowerShell:  $env:SEED_RESET='yes'; npm run db:seed; Remove-Item Env:SEED_RESET
+  //   bash:        SEED_RESET=yes npm run db:seed
+  const existing = await prisma.product.count();
+  if (existing > 0 && process.env.SEED_RESET !== 'yes') {
+    console.log(`Skipped: the database already has ${existing} products. Nothing was changed.`);
+    console.log('Set SEED_RESET=yes only on a local database you are willing to reset.');
+    return;
+  }
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
   await prisma.product.deleteMany();

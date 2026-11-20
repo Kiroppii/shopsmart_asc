@@ -194,7 +194,7 @@ The terminal should display:
 Seeded 6 ShopSmart products.
 ```
 
-Running this command again deletes existing classroom orders and restores the six sample products. Do not reseed a database containing work you need to keep.
+Running this command again on a database that already has products does nothing and prints `Skipped: ...`. To deliberately reset a local database (this deletes all orders), run `$env:SEED_RESET='yes'; npm run db:seed; Remove-Item Env:SEED_RESET` in PowerShell.
 
 ### 8. Run the automated checks
 
@@ -249,6 +249,7 @@ If it shows `{"status":"degraded","database":"unavailable"}` with HTTP 503, the 
 11. Open **AI Assistant**.
 12. Ask `Which keyboard is below ₱2,000?`.
 13. Confirm that the response recommends a matching product.
+14. Select **Sign in**, create an account with a fictional name and an `@example.com` email, and confirm that **My account** lists your orders. Checkout requires a signed-in customer, and each customer can open only their own orders.
 
 ### 12. Stop the application
 
@@ -308,7 +309,7 @@ Stop the previous ShopSmart process with `Ctrl+C`. Do not change ports unless th
 
 ### Products do not appear
 
-Verify http://localhost:3000/api/health. If it reports `"database":"unavailable"`, start PostgreSQL and check `DATABASE_URL`. Run `npm run db:seed` only on a new, empty database, because seeding deletes all existing orders and products.
+Verify http://localhost:3000/api/health. If it reports `"database":"unavailable"`, start PostgreSQL and check `DATABASE_URL`. `npm run db:seed` loads products only into an empty database; it skips a database that already has products.
 
 ### The browser reports a CORS error
 
@@ -323,13 +324,31 @@ Confirm that the front end uses http://localhost:5173 and that `FRONTEND_URL=htt
 | `npm run check` | Lint, test and build |
 | `npm run db:generate` | Generate Prisma Client |
 | `npm run db:migrate` | Create or update database tables |
-| `npm run db:seed` | Reset and insert sample data |
+| `npm run db:seed` | Insert sample products into an empty database |
 | `npm run db:studio` | Open the Prisma database viewer |
 
 Read `docs/TEACHING_ROADMAP.md` for the weekly improvement plan.
 
-## Release candidate (PDC50)
+## Customer accounts and order ownership
 
-This version is a **local release candidate only**; no live staging has been deployed. The release note, test record and deployment plan are in `release-evidence/`, with screenshots in `release-evidence/screenshots/`.
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- Passwords are hashed with Node's built-in scrypt. The session token sits in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` in production); only its SHA-256 hash is stored in the `Session` table.
+- `POST /api/orders` needs a signed-in customer and records the owner from the session. `GET /api/orders` lists only your orders. `GET /api/orders/:id` returns `401` for guests and `404` for another customer's order.
+- State-changing API requests must be sent as `application/json` (blocks cross-site form posts).
+- Migration `20261120150000_add_users_and_order_owner` is additive: earlier orders are kept with no owner.
+
+## AWS deployment (PDC50)
+
+ShopSmart deploys to a single Ubuntu EC2 instance: Caddy (automatic HTTPS) serves the React build and forwards `/api/*` to Express on `127.0.0.1:3000`, with PostgreSQL on the same host. Follow **`docs/DEPLOY_AWS.md`**. The scripts and config are in `deploy/`:
+
+| File | Purpose |
+| --- | --- |
+| `deploy/setup-ec2.sh` | One-time server setup: Node 22, PostgreSQL, Caddy, swap, app user, database, `/etc/shopsmart/api.env` |
+| `deploy/deploy.sh` | Each release: `npm ci`, `prisma migrate deploy`, build, secret scan, switch, restart, health check |
+| `deploy/Caddyfile.template` | HTTPS site, `/api` proxy, single-page-app fallback |
+| `deploy/shopsmart-api.service` | systemd unit: keeps the API running and starts it after reboot |
+| `deploy/api.env.template` | Server-only settings (secrets are filled in on the server, never committed) |
+
+Earlier local release evidence is in `release-evidence/`.
 
 For a hosted database, apply committed migrations with `npx prisma migrate deploy` (run inside `backend`), not `npm run db:migrate` (which is for local development), and never run `npm run db:seed` against a database whose orders must be kept.

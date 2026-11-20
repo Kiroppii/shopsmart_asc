@@ -16,3 +16,17 @@ export const orderSchema = z.object({
 export const assistantQuestionSchema = z.object({
   question: z.string().trim().min(3).max(300)
 });
+
+const email = z.string().trim().toLowerCase().pipe(z.email());
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email,
+  // scrypt has no 72-byte limit, but a cap stops very long inputs from slowing the server.
+  password: z.string().min(8).max(72)
+});
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1).max(72)
+});

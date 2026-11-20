@@ -1,6 +1,7 @@
 import React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../services/api.js';
@@ -8,8 +9,15 @@ import { describeOrderError } from '../utils/orderErrors.js';
 
 export default function CheckoutPage() {
   const { cart, total, clearCart } = useCart();
-  const [form, setForm] = useState({ customerName: '', email: '', address: '' });
+  const { user, checking } = useAuth();
+  // Contact details start from the signed-in profile; the customer may change them for delivery.
+  const [form, setForm] = useState({ customerName: user?.name ?? '', email: user?.email ?? '', address: '' });
   const [submitting, setSubmitting] = useState(false);
+
+  // After a page refresh the profile arrives after the first render; fill only empty fields.
+  useEffect(() => {
+    if (user) setForm((current) => ({ ...current, customerName: current.customerName || user.name, email: current.email || user.email }));
+  }, [user]);
   const [error, setError] = useState('');
   const [order, setOrder] = useState(null);
 
@@ -41,11 +49,24 @@ export default function CheckoutPage() {
       <h1>Thank you, {order.customerName}!</h1>
       <p>Your simulated order number is <strong>#{order.id}</strong>.</p>
       <p>Total: <strong>₱{Number(order.total).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong></p>
-      <Link className="button" to="/">Continue shopping</Link>
+      <div className="button-row">
+        <Link className="button" to={`/orders/${order.id}`}>View order</Link>
+        <Link className="button secondary" to="/">Continue shopping</Link>
+      </div>
     </section>
   );
 
   if (cart.length === 0) return <section><div className="empty-state"><h1>Your cart is empty</h1><Link className="button" to="/">Browse products</Link></div></section>;
+
+  if (checking) return <section><StatusMessage>Checking your sign-in…</StatusMessage></section>;
+  if (!user) return (
+    <section><div className="empty-state">
+      <p className="eyebrow">SIMULATED CHECKOUT</p>
+      <h1>Sign in to place your order</h1>
+      <p>Your cart is kept while you sign in. Orders are saved to your account so only you can view them.</p>
+      <Link className="button" to="/login?next=/checkout">Sign in or create an account</Link>
+    </div></section>
+  );
 
   return (
     <section className="checkout-layout">

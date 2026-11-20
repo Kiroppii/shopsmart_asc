@@ -1,0 +1,34 @@
+# ShopSmart on one EC2 host. Caddy is the only public entry point (ports 80 and 443).
+# It gets and renews the HTTPS certificate by itself and redirects HTTP to HTTPS.
+# setup-ec2.sh copies this to /etc/caddy/Caddyfile and replaces __SHOPSMART_HOST__.
+
+__SHOPSMART_HOST__ {
+	encode gzip
+
+	# API: forwarded to the Express process, which listens on 127.0.0.1:3000 only.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# Frontend: the Vite build. Unknown paths (/cart, /orders/5) fall back to index.html
+	# so a refresh on a React route still shows the app (single-page-app rewrite).
+	handle {
+		root * /var/www/shopsmart
+		try_files {path} /index.html
+		file_server
+		@html path / /index.html
+		header @html Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/shopsmart-access.log
+	}
+}

@@ -1,0 +1,14 @@
+flowchart LR
+  B["Customer browser<br/>(fictional test users only)"]
+  subgraph AWS["AWS ap-southeast-1 · EC2 Ubuntu 24.04 · security group: 443/80 public, 22 my IP only"]
+    C["Caddy :443 / :80<br/>automatic HTTPS certificate<br/>HTTP → HTTPS redirect"]
+    S["React build<br/>/var/www/shopsmart<br/>unknown paths → index.html"]
+    A["Express API (systemd)<br/>127.0.0.1:3000 only<br/>sessions, order ownership, assistant<br/>secrets: /etc/shopsmart/api.env (root, 600)"]
+    D[("PostgreSQL 16<br/>localhost:5432 only<br/>Product, Order, OrderItem, User, Session")]
+  end
+  G["Google Gemini API<br/>(optional, server only)"]
+  B -- "1-2. HTTPS 443<br/>pages + /api/*<br/>HttpOnly Secure cookie" --> C
+  C -- "static files" --> S
+  C -- "reverse proxy /api/*" --> A
+  A -- "3. localhost TCP<br/>DATABASE_URL" --> D
+  A -- "4. HTTPS, key in header" --> G

@@ -21,8 +21,32 @@ model Product {
   orderItems  OrderItem[]
 }
 
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+  orders       Order[]
+}
+
+// The cookie holds a random token; only its SHA-256 hash is stored here.
+model Session {
+  id        String   @id
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model Order {
   id           Int         @id @default(autoincrement())
+  // Owner of the order. Orders placed before sign-in existed have no owner and are readable by no one.
+  userId       Int?
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   customerName String
   email        String
   address      String
@@ -30,6 +54,8 @@ model Order {
   total        Decimal     @db.Decimal(10, 2)
   createdAt    DateTime    @default(now())
   items        OrderItem[]
+
+  @@index([userId])
 }
 
 model OrderItem {

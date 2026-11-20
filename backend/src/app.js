@@ -4,9 +4,11 @@ import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { prisma } from './lib/prisma.js';
-import productsRouter from './routes/products.js';
-import ordersRouter from './routes/orders.js';
-import assistantRouter from './routes/assistant.js';
+import { loadUser } from './lib/auth.js';
+import { createProductsRouter } from './routes/products.js';
+import { createOrdersRouter } from './routes/orders.js';
+import { createAssistantRouter } from './routes/assistant.js';
+import { createAuthRouter } from './routes/auth.js';
 
 // Health must reflect the database too, otherwise a deployment can look "ok" while every page fails.
 const checkPrismaDatabase = () => prisma.$queryRaw`SELECT 1`;
@@ -31,14 +33,27 @@ export function errorHandler(error, request, response, _next) {
   });
 }
 
-export function createApp({ checkDatabase = checkPrismaDatabase } = {}) {
+// Browsers can only send application/json cross-site after a CORS preflight, which our CORS rule refuses.
+// Requiring it on every state-changing request therefore blocks form-based cross-site request forgery.
+export function requireJsonForWrites(request, response, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method) || request.is('application/json')) return next();
+  response.status(415).json({ error: { code: 'JSON_REQUIRED', message: 'Send the request body as application/json.', traceId: request.id } });
+}
+
+// db is injectable so the tests can run the real routes against an in-memory stand-in.
+export function createApp({ checkDatabase = checkPrismaDatabase, db = prisma } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // In production the API sits behind Caddy on the same machine; trust only that local proxy's
+  // X-Forwarded-* headers so rate limits see real client IPs and secure cookies work.
+  app.set('trust proxy', 'loopback');
   app.use(helmet());
-  app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173' }));
+  // credentials: true lets the local dev frontend (another port) send the session cookie.
+  app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }));
   app.use((request, response, next) => { request.id = crypto.randomUUID(); response.setHeader('X-Request-ID', request.id); next(); });
-  app.use(express.json({ limit: '100kb' }));
   app.use(morgan(':method :url :status :response-time ms'));
+  app.use(requireJsonForWrites);
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', async (_request, response) => {
     try {
@@ -48,9 +63,11 @@ export function createApp({ checkDatabase = checkPrismaDatabase } = {}) {
       response.status(503).json({ status: 'degraded', database: 'unavailable' });
     }
   });
-  app.use('/api/products', productsRouter);
-  app.use('/api/orders', ordersRouter);
-  app.use('/api/assistant', assistantRouter);
+  app.use('/api', loadUser(db));
+  app.use('/api/auth', createAuthRouter(db));
+  app.use('/api/products', createProductsRouter(db));
+  app.use('/api/orders', createOrdersRouter(db));
+  app.use('/api/assistant', createAssistantRouter(db));
   app.use((_request, response) => response.status(404).json({ error: { code: 'ROUTE_NOT_FOUND', message: 'API route could not be found.' } }));
   app.use(errorHandler);
   return app;
