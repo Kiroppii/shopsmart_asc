@@ -98,7 +98,7 @@ sudo bash ~/shopsmart-src/deploy/setup-ec2.sh <YOUR-HOSTNAME>
 sudo bash ~/shopsmart-src/deploy/deploy.sh ~/shopsmart-release.zip --seed
 ```
 
-`deploy.sh` runs, in order: `npm ci` → `prisma generate` → **`prisma migrate deploy`** (applies committed migrations, never resets data) → optional seed → `npm run build` (bundle uses `VITE_API_URL=/api`) → **a check that the bundle has no secrets** → copy the build to `/var/www/shopsmart` → restart the API → health check. It ends with `{"status":"ok","database":"ok"}` and `Deployed <release> (commit <hash>)`.
+`deploy.sh` runs, in order: `npm ci` → `prisma generate` → **`prisma migrate deploy`** (applies committed migrations, never resets data) → optional seed → `npm run build` (no `frontend/.env` on the server, so the bundle calls `/api` on the same site) → **a check that the bundle has no secrets** → copy the build to `/var/www/shopsmart` → restart the API → health check. It ends with `{"status":"ok","database":"ok"}` and `Deployed <release> (commit <hash>)`.
 
 Open `https://<YOUR-HOSTNAME>` in a browser. The first visit can take ~30 seconds while Caddy gets the certificate.
 
