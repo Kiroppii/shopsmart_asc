@@ -40,7 +40,7 @@ if [[ "$SEED" == "--seed" ]]; then
   ( with_env; cd backend && sudo -u shopsmart -H env DATABASE_URL="$DATABASE_URL" node prisma/seed.js )
 fi
 
-echo "==> Building the frontend (uses frontend/.env.production: VITE_API_URL=/api)"
+echo "==> Building the frontend (no frontend/.env on the server, so the bundle calls /api on this site)"
 as_app npm run build
 
 if grep -rqE 'postgresql://|GEMINI_API_KEY|AIza|AQ\.Ab' frontend/dist; then

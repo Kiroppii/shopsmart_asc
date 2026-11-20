@@ -71,6 +71,9 @@ fi
 echo "==> 7/7 Caddy site and API service"
 sed "s/__SHOPSMART_HOST__/${HOST_NAME}/g" "$HERE/Caddyfile.template" > /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# validate runs as root and may create the access log as root; Caddy runs as "caddy" and must own it.
+touch /var/log/caddy/shopsmart-access.log
+chown -R caddy:caddy /var/log/caddy
 cp "$HERE/shopsmart-api.service" /etc/systemd/system/shopsmart-api.service
 systemctl daemon-reload
 systemctl enable postgresql caddy shopsmart-api >/dev/null

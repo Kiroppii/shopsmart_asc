@@ -1,6 +1,7 @@
 // Local dev: frontend/.env points at http://localhost:3000/api.
-// Production build: frontend/.env.production sets /api, the same HTTPS site that serves this page.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// Production build on the server (no .env there): /api on the same HTTPS site that serves this page.
+// Never put a secret in a VITE_ variable: it is copied into the public JavaScript bundle.
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:3000/api');
 
 async function request(path, options = {}) {
   const { timeoutMs, ...fetchOptions } = options;
